@@ -4,13 +4,18 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>진로별 핵심역량 어휘사전</title>
+  <!-- CSV 파싱 라이브러리 -->
   <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <!-- 엑셀(.xlsx) 추출 라이브러리 -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     :root {
       --bg: #f4f6fa;
       --card: #ffffff;
       --primary: #2563eb;
       --primary-dark: #1d4ed8;
+      --excel: #16a34a;
+      --excel-dark: #15803d;
       --text: #1e293b;
       --muted: #64748b;
       --border: #e2e8f0;
@@ -169,6 +174,29 @@
     }
     .panel-header h2 { font-size: 1.1rem; font-weight: 700; }
     .panel-hint { font-size: 0.82rem; color: var(--muted); }
+    .panel-right-tools {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    /* 엑셀 추출 버튼 */
+    .btn-export {
+      padding: 6px 13px;
+      border: none;
+      border-radius: 8px;
+      background: var(--excel);
+      color: #ffffff;
+      font-size: 0.83rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .btn-export:hover { background: var(--excel-dark); }
+    .btn-export:active { transform: scale(0.98); }
 
     /* 방사형 시각화 캔버스 (상위 4개 전용) */
     #radar-canvas {
@@ -243,7 +271,7 @@
       z-index: 35;
     }
     .skill-bubble .score {
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       font-weight: 500;
       opacity: 0.92;
       margin-top: 2px;
@@ -409,7 +437,7 @@
     <header>
       <div class="title-area">
         <h1>진로별 핵심역량 어휘사전</h1>
-        <p>희망 계열을 선택하면 상위 4개 핵심 역량이 원으로 표시되고, 나머지 관련 역량은 하단 버튼으로 표시됩니다.</p>
+        <p>분야별 누적 계수 비율로 상위 4개 핵심 역량을 시각화하며, 필터링된 생기부 예문을 엑셀로 추출할 수 있습니다.</p>
       </div>
       <div class="header-actions">
         <span class="badge-status" id="data-source-badge">데이터 준비 중...</span>
@@ -430,7 +458,7 @@
       <div class="panel">
         <div class="panel-header">
           <h2>상위 4개 핵심역량 맵</h2>
-          <span class="panel-hint">상관도 상위 4개만 원으로 연결 (0점 제외)</span>
+          <span class="panel-hint">최종 상관계수(역량 계수합 ÷ 분야 계수총합) 기준</span>
         </div>
         <div id="radar-canvas"></div>
 
@@ -440,11 +468,16 @@
         </div>
       </div>
 
-      <!-- 오른쪽: 역추적 생기부 활용 예시 + 영역/과목 드롭다운 필터 -->
+      <!-- 오른쪽: 역추적 생기부 활용 예시 + 영역/과목 드롭다운 필터 + 엑셀 추출 -->
       <div class="panel">
         <div class="panel-header">
           <h2>생기부 우수 문장 활용 예</h2>
-          <span class="panel-hint" id="example-count"></span>
+          <div class="panel-right-tools">
+            <span class="panel-hint" id="example-count"></span>
+            <button class="btn-export" onclick="exportFilteredToExcel()" title="현재 표시된 예문 목록을 엑셀(.xlsx)로 다운로드">
+              추출
+            </button>
+          </div>
         </div>
         <div id="example-container"></div>
       </div>
@@ -453,7 +486,7 @@
 
   <script>
     // =========================================================================
-    // [구글 스프레드시트 CSV 연동 URL] (보내주신 pubhtml 주소를 CSV 출력 주소로 자동 변환함)
+    // [구글 스프레드시트 CSV 연동 URL]
     // =========================================================================
     const SHEET_CORR_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTdKw1JWwxe_KUD2v3ZOeR3-osINMAx0BMq6efXwJU4kTVsOvsJpoZASJK5JIEeHIngpCPyqFYr6feD/pub?gid=0&single=true&output=csv";
     const SHEET_EX_URL   = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTdKw1JWwxe_KUD2v3ZOeR3-osINMAx0BMq6efXwJU4kTVsOvsJpoZASJK5JIEeHIngpCPyqFYr6feD/pub?gid=38635161&single=true&output=csv";
@@ -461,17 +494,14 @@
 
     const AREA_OPTIONS = ["전체", "자율", "진로", "동아리", "교과세특", "행발"];
 
-    let correlationsData = [];
+    let rawCorrelations = []; // 시트에서 읽은 원본 행 배열
     let examplesData = [];
     let currentMajor = "";
     let selectedSkill = "";
     let selectedArea = "전체";
     let selectedSubject = "전체 과목";
+    let currentFilteredExamples = []; // 현재 화면에 표시 중인 필터링 결과 (엑셀 추출용)
 
-    // '영역' 값 자동 분류:
-    // - "자율", "진로", "동아리", "행발" -> 그대로 area로 인식
-    // - "교과세특(수학Ⅰ)" -> area: "교과세특", subject: "수학Ⅰ"
-    // - "수학Ⅰ", "독서", "한국사"처럼 과목명만 적은 경우 -> area: "교과세특", subject: 해당 과목명
     function parseAreaField(rawVal) {
       const raw = (rawVal || "").trim();
       if (!raw) return { area: "기타", subject: "" };
@@ -505,7 +535,6 @@
       return name;
     }
 
-    // pubhtml 링크를 실수로 넣어도 자동으로 CSV 링크로 보정해 주는 함수
     function toCsvUrl(url) {
       if (!url) return "";
       if (url.includes("/pubhtml")) {
@@ -515,7 +544,6 @@
       return url;
     }
 
-    // 비밀번호 검증
     function checkPassword() {
       const input = document.getElementById("pw-input").value.trim();
       const err = document.getElementById("lock-error");
@@ -559,7 +587,6 @@
       });
     }
 
-    // 행 객체에서 공백 포함 키도 안전하게 읽는 헬퍼
     function getCell(row, keyName) {
       if (!row) return "";
       if (row[keyName] !== undefined) return String(row[keyName]).trim();
@@ -583,10 +610,11 @@
           fetchCSV(SHEET_EX_URL)
         ]);
 
-        correlationsData = corr.map(r => ({
+        // 같은 분야·역량이 여러 번 등장할 수 있으므로 원본 행 그대로 적재
+        rawCorrelations = corr.map(r => ({
           분야: getCell(r, "분야"),
           역량: getCell(r, "역량"),
-          상관도: Number(getCell(r, "상관도") || 0)
+          계수: parseFloat(getCell(r, "상관도")) || 0
         })).filter(r => r.분야 && r.역량);
 
         examplesData = ex.map(r => {
@@ -599,11 +627,11 @@
           };
         }).filter(r => r.역량 && r.예시문장);
 
-        if (correlationsData.length === 0) {
-          throw new Error("상관도 시트에서 데이터를 찾지 못했습니다. 1행 열 이름(분야, 역량, 상관도)을 확인해 주세요.");
+        if (rawCorrelations.length === 0) {
+          throw new Error("상관도 시트 데이터 없음");
         }
 
-        badge.textContent = `구글 시트 연동 완료 (${correlationsData.length}행)`;
+        badge.textContent = `구글 시트 연동 완료 (${rawCorrelations.length}행)`;
         badge.style.background = "#dcfce7";
         badge.style.color = "#166534";
 
@@ -616,15 +644,50 @@
         document.getElementById("radar-canvas").innerHTML = `
           <div style="display:flex;align-items:center;justify-content:center;height:100%;padding:24px;text-align:center;color:#b91c1c;font-size:0.92rem;line-height:1.6;">
             구글 스프레드시트 데이터를 불러오는 데 문제가 발생했습니다.<br/>
-            1) 시트 1행 제목이 <b>분야 / 역량 / 상관도</b> 및 <b>역량 / 영역 / 예시문장</b>인지<br/>
-            2) 구글 시트 [파일 → 공유 → 웹에 게시]가 활성화되어 있는지 확인해 주세요.
+            시트 1행 제목(<b>분야 / 역량 / 상관도</b> 및 <b>역량 / 영역 / 예시문장</b>)과 웹에 게시 상태를 확인해 주세요.
           </div>
         `;
       }
     }
 
+    /**
+     * 특정 분야에 대해 최종 상관계수 산출:
+     * - 분모: 해당 분야의 모든 역량 계수 총합
+     * - 분자: 해당 분야 내 동일 역량명의 계수 합
+     * - 최종 상관계수 = 분자 / 분모 (0 ~ 1)
+     */
+    function computeMajorScores(major) {
+      const rows = rawCorrelations.filter(r => r.분야 === major);
+      const skillSumMap = new Map();
+      let totalSum = 0;
+
+      rows.forEach(r => {
+        const val = r.계수 > 0 ? r.계수 : 0;
+        totalSum += val;
+        skillSumMap.set(r.역량, (skillSumMap.get(r.역량) || 0) + val);
+      });
+
+      if (totalSum <= 0) return [];
+
+      const results = [];
+      skillSumMap.forEach((sumVal, skillName) => {
+        if (sumVal > 0) {
+          const finalCoeff = sumVal / totalSum; // 0 ~ 1 비율
+          results.push({
+            분야: major,
+            역량: skillName,
+            rawSum: sumVal,
+            totalSum: totalSum,
+            상관계수: finalCoeff // 0.00 ~ 1.00
+          });
+        }
+      });
+
+      return results.sort((a, b) => b.상관계수 - a.상관계수);
+    }
+
     function renderMajorButtons() {
-      const majors = [...new Set(correlationsData.map(d => d.분야))];
+      const majors = [...new Set(rawCorrelations.map(d => d.분야))];
       const container = document.getElementById("major-buttons");
       container.innerHTML = "";
 
@@ -669,10 +732,8 @@
       center.innerHTML = `${major}<span>TOP 4 핵심역량</span>`;
       canvas.appendChild(center);
 
-      // 상관도 > 0 인 항목만 추려서 내림차순 정렬
-      const validItems = correlationsData
-        .filter(d => d.분야 === major && d.상관도 > 0)
-        .sort((a, b) => b.상관도 - a.상관도);
+      // 누적 계수 합산 기반 최종 상관계수 내림차순 목록
+      const validItems = computeMajorScores(major);
 
       // 상위 4개만 원으로 시각화, 5위 이하는 하단 버튼으로 분리
       const top4 = validItems.slice(0, 4);
@@ -680,12 +741,14 @@
 
       const maxRadius = Math.min(cx, cy) - 46;
       const minRadius = 86;
+      const topCoeff = top4.length > 0 ? top4[0].상관계수 : 1;
 
       top4.forEach((item, index) => {
-        const score = Math.max(1, Math.min(100, item.상관도));
-        const ratio = (100 - score) / 100;
-        const dist = minRadius + ratio * (maxRadius - minRadius);
-        const size = 56 + (score / 100) * 40;
+        const coeff = item.상관계수; // 0 ~ 1
+        // 1위(가장 높은 상관계수) 대비 상대 비율로 거리와 크기를 직관적으로 표현
+        const rel = topCoeff > 0 ? (coeff / topCoeff) : 0;
+        const dist = minRadius + (1 - rel) * (maxRadius - minRadius) * 0.85;
+        const size = 60 + rel * 38; // 60px ~ 98px
 
         const angle = (-Math.PI / 4) + (Math.PI / 2) * index;
         const x = cx + dist * Math.cos(angle);
@@ -703,12 +766,12 @@
         bubble.style.height = size + "px";
         bubble.style.left = x + "px";
         bubble.style.top = y + "px";
-        bubble.style.fontSize = (score >= 80 ? "0.88rem" : "0.78rem");
+        bubble.style.fontSize = (rel >= 0.8 ? "0.88rem" : "0.78rem");
 
-        if (score >= 85) {
+        if (index === 0 || rel >= 0.85) {
           bubble.style.background = "linear-gradient(135deg, #1d4ed8, #2563eb)";
           bubble.style.boxShadow = "0 6px 18px rgba(37, 99, 235, 0.35)";
-        } else if (score >= 65) {
+        } else if (rel >= 0.6) {
           bubble.style.background = "linear-gradient(135deg, #0284c7, #38bdf8)";
           bubble.style.boxShadow = "0 4px 12px rgba(2, 132, 199, 0.25)";
         } else {
@@ -716,12 +779,13 @@
           bubble.style.boxShadow = "0 3px 10px rgba(100, 116, 139, 0.2)";
         }
 
-        bubble.innerHTML = `<div>${item.역량}</div><div class="score">상관도 ${score}</div>`;
+        const coeffDisplay = coeff.toFixed(2);
+        bubble.title = `${item.역량}: 계수합 ${item.rawSum.toFixed(2)} / 전체합 ${item.totalSum.toFixed(2)} = ${coeffDisplay}`;
+        bubble.innerHTML = `<div>${item.역량}</div><div class="score">계수 ${coeffDisplay}</div>`;
         bubble.onclick = () => onSelectSkill(item.역량);
         canvas.appendChild(bubble);
       });
 
-      // 5위 이하 소형 버튼 렌더링
       renderSecondarySkills(restItems);
 
       const allActiveNames = validItems.map(v => v.역량);
@@ -729,8 +793,9 @@
         if (validItems.length > 0) {
           onSelectSkill(validItems[0].역량);
         } else {
+          currentFilteredExamples = [];
           document.getElementById("example-container").innerHTML =
-            `<div class="empty-state">해당 분야에 상관도가 0보다 큰 역량이 없습니다.</div>`;
+            `<div class="empty-state">해당 분야에 유효한 역량 계수 데이터가 없습니다.</div>`;
         }
       } else {
         highlightSelectedSkill();
@@ -753,7 +818,8 @@
         const btn = document.createElement("button");
         btn.className = "mini-skill-btn" + (selectedSkill === item.역량 ? " selected" : "");
         btn.dataset.skill = item.역량;
-        btn.innerHTML = `<span>${item.역량}</span><span class="mini-score">(${item.상관도})</span>`;
+        btn.title = `계수합 ${item.rawSum.toFixed(2)} / 전체합 ${item.totalSum.toFixed(2)}`;
+        btn.innerHTML = `<span>${item.역량}</span><span class="mini-score">(${item.상관계수.toFixed(2)})</span>`;
         btn.onclick = () => onSelectSkill(item.역량);
         chips.appendChild(btn);
       });
@@ -783,12 +849,10 @@
 
       const skillExamples = examplesData.filter(e => e.역량 === selectedSkill);
 
-      // 1단계: 영역(전체 / 자율 / 진로 / 동아리 / 교과세특 / 행발) 필터링
       const areaFiltered = selectedArea === "전체"
         ? skillExamples
         : skillExamples.filter(e => e.area === selectedArea);
 
-      // '교과세특' 선택 시 해당 역량에 등록된 세부 교과목 목록 추출
       const subjectCandidates = [...new Set(
         skillExamples
           .filter(e => e.area === "교과세특" && e.subject)
@@ -799,11 +863,12 @@
         selectedSubject = "전체 과목";
       }
 
-      // 2단계: 교과세특인 경우 세부 교과목 필터링
       const finalFiltered = (selectedArea === "교과세특" && selectedSubject !== "전체 과목")
         ? areaFiltered.filter(e => e.subject === selectedSubject)
         : areaFiltered;
 
+      // 현재 화면에 필터링된 목록을 전역에 보관 (엑셀 추출용)
+      currentFilteredExamples = finalFiltered;
       countEl.textContent = `총 ${finalFiltered.length}건`;
 
       const areaOptionsHtml = AREA_OPTIONS.map(opt =>
@@ -859,10 +924,46 @@
         ${filterBarHtml}
         <div class="example-header-box">
           <h3>[${selectedSkill}] 생기부 활용 예문</h3>
-          <p>상단 드롭다운에서 영역(교과세특 선택 시 세부 과목)을 좁혀 볼 수 있습니다.</p>
+          <p>우측 상단 [추출] 버튼을 누르면 현재 표시된 문장들이 엑셀(.xlsx)로 저장됩니다.</p>
         </div>
         ${cardsHtml}
       `;
+    }
+
+    // 현재 필터링된 활용 예문 목록을 [영역], [예문] 2개 열의 엑셀(.xlsx)로 추출
+    function exportFilteredToExcel() {
+      if (!currentFilteredExamples || currentFilteredExamples.length === 0) {
+        alert("추출할 예문 데이터가 없습니다.");
+        return;
+      }
+
+      const rowsForExcel = currentFilteredExamples.map(item => ({
+        "영역": item.subject ? `${item.area}(${item.subject})` : item.area,
+        "예문": item.예시문장
+      }));
+
+      const worksheet = XLSX.utils.json_to_sheet(rowsForExcel, { header: ["영역", "예문"] });
+
+      // 가독성을 위한 열 너비 지정
+      worksheet["!cols"] = [
+        { wch: 22 }, // 영역 열
+        { wch: 95 }  // 예문 열
+      ];
+
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, "활용예문");
+
+      // 파일명 구성: 예) 수학교육_분석력_교과세특_예문추출.xlsx
+      const filterSuffix = selectedArea === "전체"
+        ? "전체"
+        : (selectedArea === "교과세특" && selectedSubject !== "전체 과목"
+            ? `교과세특_${selectedSubject}`
+            : selectedArea);
+
+      const safeFileName = `${currentMajor || "진로"}_${selectedSkill || "역량"}_${filterSuffix}_예문추출.xlsx`
+        .replace(/[\\\/:*?"<>|]/g, "_");
+
+      XLSX.writeFile(workbook, safeFileName);
     }
 
     function onChangeArea(newArea) {
