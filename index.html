@@ -107,6 +107,7 @@
       cursor: pointer;
       color: var(--text);
     }
+    .btn-outline:hover { background: #f8fafc; }
 
     /* 분야 선택 탭 */
     .major-bar {
@@ -265,6 +266,7 @@
       background: #f8fafc;
       border: 1px solid var(--border);
       border-radius: 12px;
+      display: none;
     }
     .secondary-title {
       font-size: 0.84rem;
@@ -410,7 +412,8 @@
         <p>희망 계열을 선택하면 상위 4개 핵심 역량이 원으로 표시되고, 나머지 관련 역량은 하단 버튼으로 표시됩니다.</p>
       </div>
       <div class="header-actions">
-        <span class="badge-status" id="data-source-badge">샘플 데이터 모드</span>
+        <span class="badge-status" id="data-source-badge">데이터 준비 중...</span>
+        <button class="btn-outline" onclick="reloadSheetData()">시트 새로고침</button>
         <button class="btn-outline" onclick="lockApp()">잠금</button>
       </div>
     </header>
@@ -450,60 +453,13 @@
 
   <script>
     // =========================================================================
-    // [설정 영역] 구글 스프레드시트 CSV 링크가 준비되면 아래 두 줄에 넣으세요!
+    // [구글 스프레드시트 CSV 연동 URL] (보내주신 pubhtml 주소를 CSV 출력 주소로 자동 변환함)
     // =========================================================================
-    const SHEET_CORR_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTdKw1JWwxe_KUD2v3ZOeR3-osINMAx0BMq6efXwJU4kTVsOvsJpoZASJK5JIEeHIngpCPyqFYr6feD/pubhtml?gid=0&single=true"; // 시트1(상관도) 웹에 게시 CSV URL
-    const SHEET_EX_URL   = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTdKw1JWwxe_KUD2v3ZOeR3-osINMAx0BMq6efXwJU4kTVsOvsJpoZASJK5JIEeHIngpCPyqFYr6feD/pubhtml?gid=38635161&single=true"; // 시트2(활용예시) 웹에 게시 CSV URL
+    const SHEET_CORR_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTdKw1JWwxe_KUD2v3ZOeR3-osINMAx0BMq6efXwJU4kTVsOvsJpoZASJK5JIEeHIngpCPyqFYr6feD/pub?gid=0&single=true&output=csv";
+    const SHEET_EX_URL   = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTdKw1JWwxe_KUD2v3ZOeR3-osINMAx0BMq6efXwJU4kTVsOvsJpoZASJK5JIEeHIngpCPyqFYr6feD/pub?gid=38635161&single=true&output=csv";
     const ACCESS_PASS    = "ok456456";
 
     const AREA_OPTIONS = ["전체", "자율", "진로", "동아리", "교과세특", "행발"];
-    const NON_SUBJECT_AREAS = ["자율", "자율활동", "진로", "진로활동", "동아리", "동아리활동", "행발", "행동특성 및 종합의견"];
-
-    // =========================================================================
-    // [내장 샘플 데이터] (상위 4개 + 하단 버튼 테스트가 가능하도록 역량 6개씩 구성)
-    // =========================================================================
-    const SAMPLE_CORRELATIONS = [
-      { 분야: "수학교육", 역량: "분석력", 상관도: 92 },
-      { 분야: "수학교육", 역량: "문제해결력", 상관도: 88 },
-      { 분야: "수학교육", 역량: "공동체 정신", 상관도: 85 },
-      { 분야: "수학교육", 역량: "의사소통역량", 상관도: 80 },
-      { 분야: "수학교육", 역량: "과제집착력", 상관도: 70 },
-      { 분야: "수학교육", 역량: "문해력", 상관도: 52 },
-      { 분야: "수학교육", 역량: "실험설계역량", 상관도: 0 },
-
-      { 분야: "기계공학", 역량: "문제해결력", 상관도: 95 },
-      { 분야: "기계공학", 역량: "분석력", 상관도: 90 },
-      { 분야: "기계공학", 역량: "과제집착력", 상관도: 86 },
-      { 분야: "기계공학", 역량: "실험설계역량", 상관도: 78 },
-      { 분야: "기계공학", 역량: "의사소통역량", 상관도: 45 },
-      { 분야: "기계공학", 역량: "문해력", 상관도: 30 },
-      { 분야: "기계공학", 역량: "공동체 정신", 상관도: 0 },
-
-      { 분야: "역사학과", 역량: "문해력", 상관도: 94 },
-      { 분야: "역사학과", 역량: "비판적 사고력", 상관도: 87 },
-      { 분야: "역사학과", 역량: "공동체 정신", 상관도: 74 },
-      { 분야: "역사학과", 역량: "분석력", 상관도: 68 },
-      { 분야: "역사학과", 역량: "의사소통역량", 상관도: 55 },
-      { 분야: "역사학과", 역량: "과제집착력", 상관도: 25 },
-      { 분야: "역사학과", 역량: "문제해결력", 상관도: 0 }
-    ];
-
-    const SAMPLE_EXAMPLES = [
-      { 역량: "분석력", 영역: "교과세특(수학Ⅰ)", 예시문장: "지수함수와 로그함수의 그래프 개형 변화를 매개변수의 범위에 따라 체계적으로 분류하여 그 성질을 명료하게 분석함." },
-      { 역량: "분석력", 영역: "교과세특(물리학Ⅰ)", 예시문장: "자유낙하 운동 실험에서 발생한 오차의 원인을 공기 저항과 측정 시간 지연 요인으로 세분화하여 정량적으로 분석함." },
-      { 역량: "분석력", 영역: "동아리", 예시문장: "교내 통계 분석 동아리에서 최근 5년간 급식 잔반량 데이터를 월별·메뉴별로 교차 분석하여 감축 방안을 도출함." },
-      { 역량: "문해력", 영역: "교과세특(독서)", 예시문장: "사회과학 지문의 핵심 논지를 정확히 파악하고, 상반된 두 학자의 관점을 비교·대조하여 비판적 서평을 작성함." },
-      { 역량: "문해력", 영역: "교과세특(한국사)", 예시문장: "근현대사 사료에 담긴 시대적 배경과 서술자의 의도를 맥락에 맞게 해석하여 당시 사회상을 입체적으로 재구성함." },
-      { 역량: "과제집착력", 영역: "자율", 예시문장: "교내 수학 탐구 프로젝트에서 난관에 부딪힌 미해결 문제를 포기하지 않고 3주간 다양한 풀이 전략을 시도하여 끝내 해결함." },
-      { 역량: "과제집착력", 영역: "교과세특(화학Ⅰ)", 예시문장: "중화 적정 실험에서 반복적으로 발생한 데이터 편차를 줄이기 위해 변인 통제 조건을 재설계하며 끝까지 정밀한 결과를 도출함." },
-      { 역량: "문제해결력", 영역: "교과세특(정보)", 예시문장: "학교 급식실 대기 시간 단축을 주제로 데이터를 수집하고, 알고리즘을 최적화하여 실질적인 배식 동선 개선안을 제시함." },
-      { 역량: "문제해결력", 영역: "교과세특(기하)", 예시문장: "공간도형의 단면 넓이를 구하는 과정에서 기존 방식의 한계를 인식하고, 벡터의 내적을 활용한 창의적인 해법을 고안함." },
-      { 역량: "공동체 정신", 영역: "진로", 예시문장: "모둠별 학습 멘토링에서 개념 이해에 어려움을 겪는 친구들의 눈높이에 맞춰 풀이 과정을 친절히 안내하며 학급 전체의 학습 분위기를 이끎." },
-      { 역량: "공동체 정신", 영역: "행발", 예시문장: "학급 대항 구기 종목 경기에서 개인 기록보다 팀의 호흡을 우선시하며, 소외되는 친구 없이 모두가 참여할 수 있도록 역할을 조율함." },
-      { 역량: "의사소통역량", 영역: "교과세특(확률과 통계)", 예시문장: "조건부확률의 직관적 오해를 일상 사례와 시각 자료로 풀어내어 동료 학생들이 개념을 쉽게 이해하도록 돕는 발표를 진행함." },
-      { 역량: "실험설계역량", 영역: "교과세특(물리학Ⅱ)", 예시문장: "전자기 유도 현상의 변인을 독립적으로 통제할 수 있는 간이 실험 장치를 직접 설계하고 반복 측정을 통해 가설을 검증함." },
-      { 역량: "비판적 사고력", 영역: "교과세특(세계사)", 예시문장: "동일한 역사적 사건을 다룬 서로 다른 국가의 교과서 서술 방식을 비교 분석하며 역사 인식의 다양성과 사료 비판의 중요성을 논함." }
-    ];
 
     let correlationsData = [];
     let examplesData = [];
@@ -512,10 +468,10 @@
     let selectedArea = "전체";
     let selectedSubject = "전체 과목";
 
-    // 시트 '영역' 칸 값 자동 분류:
+    // '영역' 값 자동 분류:
     // - "자율", "진로", "동아리", "행발" -> 그대로 area로 인식
     // - "교과세특(수학Ⅰ)" -> area: "교과세특", subject: "수학Ⅰ"
-    // - 그냥 "수학Ⅰ"처럼 과목명만 적은 경우 -> area: "교과세특", subject: "수학Ⅰ" 로 자동 처리!
+    // - "수학Ⅰ", "독서", "한국사"처럼 과목명만 적은 경우 -> area: "교과세특", subject: 해당 과목명
     function parseAreaField(rawVal) {
       const raw = (rawVal || "").trim();
       if (!raw) return { area: "기타", subject: "" };
@@ -538,7 +494,6 @@
         return { area: norm, subject: "" };
       }
 
-      // 자율/진로/동아리/행발이 아닌 나머지(예: "수학Ⅰ", "독서", "한국사")는 자동으로 교과세특 + 과목명으로 인식
       return { area: "교과세특", subject: raw };
     }
 
@@ -548,6 +503,16 @@
       if (name.startsWith("동아리")) return "동아리";
       if (name.startsWith("행발") || name.startsWith("행동")) return "행발";
       return name;
+    }
+
+    // pubhtml 링크를 실수로 넣어도 자동으로 CSV 링크로 보정해 주는 함수
+    function toCsvUrl(url) {
+      if (!url) return "";
+      if (url.includes("/pubhtml")) {
+        const base = url.replace("/pubhtml", "/pub");
+        return base.includes("output=csv") ? base : base + (base.includes("?") ? "&output=csv" : "?output=csv");
+      }
+      return url;
     }
 
     // 비밀번호 검증
@@ -582,8 +547,9 @@
     });
 
     function fetchCSV(url) {
+      const csvUrl = toCsvUrl(url) + "&_t=" + Date.now();
       return new Promise((resolve, reject) => {
-        Papa.parse(url, {
+        Papa.parse(csvUrl, {
           download: true,
           header: true,
           skipEmptyLines: true,
@@ -593,58 +559,68 @@
       });
     }
 
-    async function initApp() {
-      const badge = document.getElementById("data-source-badge");
-      if (SHEET_CORR_URL && SHEET_EX_URL) {
-        try {
-          badge.textContent = "구글 시트 데이터 불러오는 중...";
-          const [corr, ex] = await Promise.all([
-            fetchCSV(SHEET_CORR_URL),
-            fetchCSV(SHEET_EX_URL)
-          ]);
-          correlationsData = corr.map(r => ({
-            분야: (r["분야"] || "").trim(),
-            역량: (r["역량"] || "").trim(),
-            상관도: Number(r["상관도"] || 0)
-          })).filter(r => r.분야 && r.역량);
-
-          examplesData = ex.map(r => {
-            const parsed = parseAreaField(r["영역"]);
-            return {
-              역량: (r["역량"] || "").trim(),
-              area: parsed.area,
-              subject: parsed.subject,
-              예시문장: (r["예시문장"] || "").trim()
-            };
-          }).filter(r => r.역량 && r.예시문장);
-
-          badge.textContent = "구글 시트 실시간 연동됨";
-          badge.style.background = "#dcfce7";
-          badge.style.color = "#166534";
-        } catch (e) {
-          console.error(e);
-          badge.textContent = "시트 연동 오류 (샘플 표시)";
-          correlationsData = SAMPLE_CORRELATIONS;
-          examplesData = normalizeSampleExamples(SAMPLE_EXAMPLES);
-        }
-      } else {
-        correlationsData = SAMPLE_CORRELATIONS;
-        examplesData = normalizeSampleExamples(SAMPLE_EXAMPLES);
-      }
-
-      renderMajorButtons();
+    // 행 객체에서 공백 포함 키도 안전하게 읽는 헬퍼
+    function getCell(row, keyName) {
+      if (!row) return "";
+      if (row[keyName] !== undefined) return String(row[keyName]).trim();
+      const foundKey = Object.keys(row).find(k => k.trim() === keyName);
+      return foundKey ? String(row[foundKey]).trim() : "";
     }
 
-    function normalizeSampleExamples(list) {
-      return list.map(r => {
-        const parsed = parseAreaField(r["영역"]);
-        return {
-          역량: r["역량"],
-          area: parsed.area,
-          subject: parsed.subject,
-          예시문장: r["예시문장"]
-        };
-      });
+    async function reloadSheetData() {
+      await initApp();
+    }
+
+    async function initApp() {
+      const badge = document.getElementById("data-source-badge");
+      try {
+        badge.textContent = "구글 시트 불러오는 중...";
+        badge.style.background = "#e0f2fe";
+        badge.style.color = "#0369a1";
+
+        const [corr, ex] = await Promise.all([
+          fetchCSV(SHEET_CORR_URL),
+          fetchCSV(SHEET_EX_URL)
+        ]);
+
+        correlationsData = corr.map(r => ({
+          분야: getCell(r, "분야"),
+          역량: getCell(r, "역량"),
+          상관도: Number(getCell(r, "상관도") || 0)
+        })).filter(r => r.분야 && r.역량);
+
+        examplesData = ex.map(r => {
+          const parsed = parseAreaField(getCell(r, "영역"));
+          return {
+            역량: getCell(r, "역량"),
+            area: parsed.area,
+            subject: parsed.subject,
+            예시문장: getCell(r, "예시문장")
+          };
+        }).filter(r => r.역량 && r.예시문장);
+
+        if (correlationsData.length === 0) {
+          throw new Error("상관도 시트에서 데이터를 찾지 못했습니다. 1행 열 이름(분야, 역량, 상관도)을 확인해 주세요.");
+        }
+
+        badge.textContent = `구글 시트 연동 완료 (${correlationsData.length}행)`;
+        badge.style.background = "#dcfce7";
+        badge.style.color = "#166534";
+
+        renderMajorButtons();
+      } catch (e) {
+        console.error(e);
+        badge.textContent = "시트 읽기 오류 (확인 필요)";
+        badge.style.background = "#fee2e2";
+        badge.style.color = "#b91c1c";
+        document.getElementById("radar-canvas").innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:center;height:100%;padding:24px;text-align:center;color:#b91c1c;font-size:0.92rem;line-height:1.6;">
+            구글 스프레드시트 데이터를 불러오는 데 문제가 발생했습니다.<br/>
+            1) 시트 1행 제목이 <b>분야 / 역량 / 상관도</b> 및 <b>역량 / 영역 / 예시문장</b>인지<br/>
+            2) 구글 시트 [파일 → 공유 → 웹에 게시]가 활성화되어 있는지 확인해 주세요.
+          </div>
+        `;
+      }
     }
 
     function renderMajorButtons() {
@@ -661,7 +637,9 @@
       });
 
       if (majors.length > 0) {
-        selectMajor(majors[0], container.children[0]);
+        const targetMajor = majors.includes(currentMajor) ? currentMajor : majors[0];
+        const targetIdx = majors.indexOf(targetMajor);
+        selectMajor(targetMajor, container.children[targetIdx]);
       }
     }
 
@@ -709,7 +687,6 @@
         const dist = minRadius + ratio * (maxRadius - minRadius);
         const size = 56 + (score / 100) * 40;
 
-        // 대각선 4방향(-45도, +45도, +135도, -135도)에 균형 있게 배치
         const angle = (-Math.PI / 4) + (Math.PI / 2) * index;
         const x = cx + dist * Math.cos(angle);
         const y = cy + dist * Math.sin(angle);
@@ -751,6 +728,9 @@
       if (!selectedSkill || !allActiveNames.includes(selectedSkill)) {
         if (validItems.length > 0) {
           onSelectSkill(validItems[0].역량);
+        } else {
+          document.getElementById("example-container").innerHTML =
+            `<div class="empty-state">해당 분야에 상관도가 0보다 큰 역량이 없습니다.</div>`;
         }
       } else {
         highlightSelectedSkill();
@@ -826,7 +806,6 @@
 
       countEl.textContent = `총 ${finalFiltered.length}건`;
 
-      // 상단 드롭다운(스크롤 선택) UI
       const areaOptionsHtml = AREA_OPTIONS.map(opt =>
         `<option value="${opt}" ${selectedArea === opt ? "selected" : ""}>${opt}</option>`
       ).join("");
