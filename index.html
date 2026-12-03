@@ -3,8 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>진로별 핵심역량 어휘사전 (샘플)</title>
-  <!-- CSV 파싱 라이브러리 (구글 시트 연동용) -->
+  <title>진로별 핵심역량 어휘사전</title>
   <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
   <style>
     :root {
@@ -69,7 +68,6 @@
       font-size: 1rem;
       font-weight: 600;
       cursor: pointer;
-      transition: background 0.2s;
     }
     .lock-box button:hover { background: var(--primary-dark); }
     #lock-error {
@@ -80,7 +78,7 @@
     }
 
     /* 메인 앱 레이아웃 */
-    #app { display: none; max-width: 1240px; margin: 0 auto; padding: 24px 20px 48px; }
+    #app { display: none; max-width: 1280px; margin: 0 auto; padding: 24px 20px 48px; }
     header {
       display: flex;
       flex-wrap: wrap;
@@ -109,7 +107,6 @@
       cursor: pointer;
       color: var(--text);
     }
-    .btn-outline:hover { background: #f8fafc; }
 
     /* 분야 선택 탭 */
     .major-bar {
@@ -146,10 +143,11 @@
     /* 2단 메인 그리드 */
     .main-grid {
       display: grid;
-      grid-template-columns: 1.15fr 0.85fr;
+      grid-template-columns: 1.1fr 0.9fr;
       gap: 20px;
+      align-items: start;
     }
-    @media (max-width: 900px) {
+    @media (max-width: 960px) {
       .main-grid { grid-template-columns: 1fr; }
     }
 
@@ -162,19 +160,21 @@
     }
     .panel-header {
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
       margin-bottom: 14px;
     }
     .panel-header h2 { font-size: 1.1rem; font-weight: 700; }
     .panel-hint { font-size: 0.82rem; color: var(--muted); }
 
-    /* 방사형 시각화 캔버스 */
+    /* 방사형 시각화 캔버스 (상위 4개 전용) */
     #radar-canvas {
       position: relative;
       width: 100%;
-      height: 460px;
-      background: radial-gradient(circle at center, #f8fafc 0%, #eff6ff 55%, #e2e8f0 100%);
+      height: 390px;
+      background: radial-gradient(circle at center, #f8fafc 0%, #eff6ff 58%, #e2e8f0 100%);
       border-radius: 14px;
       overflow: hidden;
       border: 1px solid #dbeafe;
@@ -193,8 +193,8 @@
       top: 50%;
       left: 50%;
       transform: translate(-50%, -50%);
-      width: 112px;
-      height: 112px;
+      width: 104px;
+      height: 104px;
       border-radius: 50%;
       background: #0f172a;
       color: #ffffff;
@@ -204,13 +204,13 @@
       justify-content: center;
       text-align: center;
       font-weight: 700;
-      font-size: 1rem;
+      font-size: 0.98rem;
       padding: 10px;
       box-shadow: 0 8px 24px rgba(15, 23, 42, 0.28);
       z-index: 10;
     }
     .center-node span {
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       font-weight: 400;
       color: #94a3b8;
       margin-top: 3px;
@@ -227,24 +227,24 @@
       color: #ffffff;
       font-weight: 700;
       cursor: pointer;
-      transition: transform 0.22s ease, box-shadow 0.22s ease, outline 0.15s;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
       padding: 8px;
       user-select: none;
       z-index: 20;
     }
     .skill-bubble:hover {
-      transform: translate(-50%, -50%) scale(1.08);
+      transform: translate(-50%, -50%) scale(1.07);
       z-index: 30;
     }
     .skill-bubble.selected {
       outline: 4px solid #f59e0b;
-      box-shadow: 0 0 0 8px rgba(245, 158, 11, 0.22);
+      box-shadow: 0 0 0 8px rgba(245, 158, 11, 0.24);
       z-index: 35;
     }
     .skill-bubble .score {
       font-size: 0.72rem;
       font-weight: 500;
-      opacity: 0.9;
+      opacity: 0.92;
       margin-top: 2px;
     }
     .connector-line {
@@ -252,28 +252,109 @@
       top: 50%;
       left: 50%;
       height: 2px;
-      background: rgba(37, 99, 235, 0.22);
+      background: rgba(37, 99, 235, 0.24);
       transform-origin: 0 50%;
       pointer-events: none;
       z-index: 5;
     }
 
+    /* 5위 이하 기타 관련 역량 하단 버튼 박스 */
+    .secondary-skills-box {
+      margin-top: 16px;
+      padding: 14px 16px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    .secondary-title {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: #475569;
+      margin-bottom: 10px;
+    }
+    .secondary-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .mini-skill-btn {
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .mini-skill-btn:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: #eff6ff;
+    }
+    .mini-skill-btn.selected {
+      background: #f59e0b;
+      border-color: #d97706;
+      color: #ffffff;
+    }
+    .mini-score {
+      font-size: 0.74rem;
+      opacity: 0.85;
+      font-weight: 500;
+    }
+
     /* 우측 활용 예문 패널 */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+      padding: 10px 12px;
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .filter-label {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: #334155;
+    }
+    .filter-select {
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1.5px solid #cbd5e1;
+      background: #ffffff;
+      color: var(--text);
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      min-width: 120px;
+    }
+    .filter-select:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
     .example-header-box {
       background: var(--accent-bg);
       border-left: 4px solid var(--primary);
-      padding: 14px 16px;
+      padding: 12px 16px;
       border-radius: 10px;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
     }
     .example-header-box h3 { font-size: 1.05rem; color: var(--primary-dark); }
-    .example-header-box p { font-size: 0.85rem; color: var(--muted); margin-top: 4px; }
+    .example-header-box p { font-size: 0.84rem; color: var(--muted); margin-top: 3px; }
 
     .example-list {
       display: flex;
       flex-direction: column;
       gap: 12px;
-      max-height: 410px;
+      max-height: 400px;
       overflow-y: auto;
       padding-right: 4px;
     }
@@ -282,7 +363,6 @@
       border-radius: 12px;
       padding: 14px 16px;
       background: #ffffff;
-      transition: border-color 0.15s;
     }
     .example-card:hover { border-color: #93c5fd; }
     .subject-tag {
@@ -302,7 +382,7 @@
     }
     .empty-state {
       text-align: center;
-      padding: 60px 20px;
+      padding: 50px 20px;
       color: var(--muted);
       font-size: 0.92rem;
       line-height: 1.6;
@@ -327,7 +407,7 @@
     <header>
       <div class="title-area">
         <h1>진로별 핵심역량 어휘사전</h1>
-        <p>희망 계열을 선택하고, 중심에 가까운 핵심 역량 원을 클릭해 생기부 활용 문장을 확인하세요.</p>
+        <p>희망 계열을 선택하면 상위 4개 핵심 역량이 원으로 표시되고, 나머지 관련 역량은 하단 버튼으로 표시됩니다.</p>
       </div>
       <div class="header-actions">
         <span class="badge-status" id="data-source-badge">샘플 데이터 모드</span>
@@ -343,80 +423,132 @@
 
     <!-- 시각화 + 활용예문 2단 영역 -->
     <div class="main-grid">
-      <!-- 왼쪽: 상관도 시각화 -->
+      <!-- 왼쪽: 상위 4개 상관도 맵 + 5위 이하 소형 버튼 -->
       <div class="panel">
         <div class="panel-header">
-          <h2>핵심역량 상관도 맵</h2>
-          <span class="panel-hint">상관도가 높을수록 크고 중심에 가깝게 표시됩니다 (0점 제외)</span>
+          <h2>상위 4개 핵심역량 맵</h2>
+          <span class="panel-hint">상관도 상위 4개만 원으로 연결 (0점 제외)</span>
         </div>
         <div id="radar-canvas"></div>
+
+        <div class="secondary-skills-box" id="secondary-skills-box">
+          <div class="secondary-title">기타 관련 역량 (5위 이하 · 클릭 시 예문 보기)</div>
+          <div class="secondary-chips" id="secondary-chips"></div>
+        </div>
       </div>
 
-      <!-- 오른쪽: 역추적 생기부 활용 예시 -->
+      <!-- 오른쪽: 역추적 생기부 활용 예시 + 영역/과목 드롭다운 필터 -->
       <div class="panel">
         <div class="panel-header">
           <h2>생기부 우수 문장 활용 예</h2>
           <span class="panel-hint" id="example-count"></span>
         </div>
-        <div id="example-container">
-          <div class="empty-state">
-            왼쪽 맵에서 궁금한 <b>역량 원</b>을 클릭하면<br/>
-            해당 역량이 드러난 실제 생기부 문장 예시가 표시됩니다.
-          </div>
-        </div>
+        <div id="example-container"></div>
       </div>
     </div>
   </div>
 
   <script>
     // =========================================================================
-    // [설정 영역] 나중에 구글 스프레드시트 CSV 링크가 준비되면 아래 두 줄에 넣으세요!
-    // 비워두면 아래에 내장된 샘플 데이터로 자동 작동합니다.
+    // [설정 영역] 구글 스프레드시트 CSV 링크가 준비되면 아래 두 줄에 넣으세요!
     // =========================================================================
-    const SHEET_CORR_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTdKw1JWwxe_KUD2v3ZOeR3-osINMAx0BMq6efXwJU4kTVsOvsJpoZASJK5JIEeHIngpCPyqFYr6feD/pub?gid=0&single=true&output=csv"; // 시트1(상관도) 웹에 게시 CSV URL
-    const SHEET_EX_URL   = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTdKw1JWwxe_KUD2v3ZOeR3-osINMAx0BMq6efXwJU4kTVsOvsJpoZASJK5JIEeHIngpCPyqFYr6feD/pub?gid=38635161&single=true&output=csv"; // 시트2(활용예시) 웹에 게시 CSV URL
+    const SHEET_CORR_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTdKw1JWwxe_KUD2v3ZOeR3-osINMAx0BMq6efXwJU4kTVsOvsJpoZASJK5JIEeHIngpCPyqFYr6feD/pubhtml?gid=0&single=true"; // 시트1(상관도) 웹에 게시 CSV URL
+    const SHEET_EX_URL   = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTdKw1JWwxe_KUD2v3ZOeR3-osINMAx0BMq6efXwJU4kTVsOvsJpoZASJK5JIEeHIngpCPyqFYr6feD/pubhtml?gid=38635161&single=true"; // 시트2(활용예시) 웹에 게시 CSV URL
     const ACCESS_PASS    = "ok456456";
 
+    const AREA_OPTIONS = ["전체", "자율", "진로", "동아리", "교과세특", "행발"];
+    const NON_SUBJECT_AREAS = ["자율", "자율활동", "진로", "진로활동", "동아리", "동아리활동", "행발", "행동특성 및 종합의견"];
+
     // =========================================================================
-    // [내장 샘플 데이터]
+    // [내장 샘플 데이터] (상위 4개 + 하단 버튼 테스트가 가능하도록 역량 6개씩 구성)
     // =========================================================================
     const SAMPLE_CORRELATIONS = [
-      { 분야: "수학교육", 역량: "분석력", 상관도: 90 },
-      { 분야: "수학교육", 역량: "문해력", 상관도: 50 },
-      { 분야: "수학교육", 역량: "과제집착력", 상관도: 70 },
-      { 분야: "수학교육", 역량: "문제해결력", 상관도: 87 },
+      { 분야: "수학교육", 역량: "분석력", 상관도: 92 },
+      { 분야: "수학교육", 역량: "문제해결력", 상관도: 88 },
       { 분야: "수학교육", 역량: "공동체 정신", 상관도: 85 },
+      { 분야: "수학교육", 역량: "의사소통역량", 상관도: 80 },
+      { 분야: "수학교육", 역량: "과제집착력", 상관도: 70 },
+      { 분야: "수학교육", 역량: "문해력", 상관도: 52 },
+      { 분야: "수학교육", 역량: "실험설계역량", 상관도: 0 },
 
-      { 분야: "기계공학", 역량: "분석력", 상관도: 90 },
-      { 분야: "기계공학", 역량: "문해력", 상관도: 30 },
-      { 분야: "기계공학", 역량: "과제집착력", 상관도: 85 },
       { 분야: "기계공학", 역량: "문제해결력", 상관도: 95 },
+      { 분야: "기계공학", 역량: "분석력", 상관도: 90 },
+      { 분야: "기계공학", 역량: "과제집착력", 상관도: 86 },
+      { 분야: "기계공학", 역량: "실험설계역량", 상관도: 78 },
+      { 분야: "기계공학", 역량: "의사소통역량", 상관도: 45 },
+      { 분야: "기계공학", 역량: "문해력", 상관도: 30 },
       { 분야: "기계공학", 역량: "공동체 정신", 상관도: 0 },
 
-      { 분야: "역사학과", 역량: "분석력", 상관도: 65 },
-      { 분야: "역사학과", 역량: "문해력", 상관도: 92 },
+      { 분야: "역사학과", 역량: "문해력", 상관도: 94 },
+      { 분야: "역사학과", 역량: "비판적 사고력", 상관도: 87 },
+      { 분야: "역사학과", 역량: "공동체 정신", 상관도: 74 },
+      { 분야: "역사학과", 역량: "분석력", 상관도: 68 },
+      { 분야: "역사학과", 역량: "의사소통역량", 상관도: 55 },
       { 분야: "역사학과", 역량: "과제집착력", 상관도: 25 },
-      { 분야: "역사학과", 역량: "문제해결력", 상관도: 0 },
-      { 분야: "역사학과", 역량: "공동체 정신", 상관도: 68 }
+      { 분야: "역사학과", 역량: "문제해결력", 상관도: 0 }
     ];
 
     const SAMPLE_EXAMPLES = [
-      { 역량: "분석력", 영역: "수학Ⅰ", 예시문장: "지수함수와 로그함수의 그래프 개형 변화를 매개변수의 범위에 따라 체계적으로 분류하여 그 성질을 명료하게 분석함." },
-      { 역량: "분석력", 영역: "물리학Ⅰ", 예시문장: "자유낙하 운동 실험에서 발생한 오차의 원인을 공기 저항과 측정 시간 지연 요인으로 세분화하여 정량적으로 분석함." },
-      { 역량: "문해력", 영역: "독서", 예시문장: "사회과학 지문의 핵심 논지를 정확히 파악하고, 상반된 두 학자의 관점을 비교·대조하여 비판적 서평을 작성함." },
-      { 역량: "문해력", 영역: "한국사", 예시문장: "근현대사 사료에 담긴 시대적 배경과 서술자의 의도를 맥락에 맞게 해석하여 당시 사회상을 입체적으로 재구성함." },
-      { 역량: "과제집착력", 영역: "자율활동", 예시문장: "교내 수학 탐구 프로젝트에서 난관에 부딪힌 미해결 문제를 포기하지 않고 3주간 다양한 풀이 전략을 시도하여 끝내 해결함." },
-      { 역량: "과제집착력", 영역: "화학Ⅰ", 예시문장: "중화 적정 실험에서 반복적으로 발생한 데이터 편차를 줄이기 위해 변인 통제 조건을 재설계하며 끝까지 정밀한 결과를 도출함." },
-      { 역량: "문제해결력", 영역: "정보", 예시문장: "학교 급식실 대기 시간 단축을 주제로 데이터를 수집하고, 알고리즘을 최적화하여 실질적인 배식 동선 개선안을 제시함." },
-      { 역량: "문제해결력", 영역: "기하", 예시문장: "공간도형의 단면 넓이를 구하는 과정에서 기존 방식의 한계를 인식하고, 벡터의 내적을 활용한 창의적인 해법을 고안함." },
-      { 역량: "공동체 정신", 영역: "진로활동", 예시문장: "모둠별 학습 멘토링에서 개념 이해에 어려움을 겪는 친구들의 눈높이에 맞춰 풀이 과정을 친절히 안내하며 학급 전체의 학습 분위기를 이끎." },
-      { 역량: "공동체 정신", 영역: "체육", 예시문장: "학급 대항 구기 종목 경기에서 개인 기록보다 팀의 호흡을 우선시하며, 소외되는 친구 없이 모두가 참여할 수 있도록 역할을 조율함." }
+      { 역량: "분석력", 영역: "교과세특(수학Ⅰ)", 예시문장: "지수함수와 로그함수의 그래프 개형 변화를 매개변수의 범위에 따라 체계적으로 분류하여 그 성질을 명료하게 분석함." },
+      { 역량: "분석력", 영역: "교과세특(물리학Ⅰ)", 예시문장: "자유낙하 운동 실험에서 발생한 오차의 원인을 공기 저항과 측정 시간 지연 요인으로 세분화하여 정량적으로 분석함." },
+      { 역량: "분석력", 영역: "동아리", 예시문장: "교내 통계 분석 동아리에서 최근 5년간 급식 잔반량 데이터를 월별·메뉴별로 교차 분석하여 감축 방안을 도출함." },
+      { 역량: "문해력", 영역: "교과세특(독서)", 예시문장: "사회과학 지문의 핵심 논지를 정확히 파악하고, 상반된 두 학자의 관점을 비교·대조하여 비판적 서평을 작성함." },
+      { 역량: "문해력", 영역: "교과세특(한국사)", 예시문장: "근현대사 사료에 담긴 시대적 배경과 서술자의 의도를 맥락에 맞게 해석하여 당시 사회상을 입체적으로 재구성함." },
+      { 역량: "과제집착력", 영역: "자율", 예시문장: "교내 수학 탐구 프로젝트에서 난관에 부딪힌 미해결 문제를 포기하지 않고 3주간 다양한 풀이 전략을 시도하여 끝내 해결함." },
+      { 역량: "과제집착력", 영역: "교과세특(화학Ⅰ)", 예시문장: "중화 적정 실험에서 반복적으로 발생한 데이터 편차를 줄이기 위해 변인 통제 조건을 재설계하며 끝까지 정밀한 결과를 도출함." },
+      { 역량: "문제해결력", 영역: "교과세특(정보)", 예시문장: "학교 급식실 대기 시간 단축을 주제로 데이터를 수집하고, 알고리즘을 최적화하여 실질적인 배식 동선 개선안을 제시함." },
+      { 역량: "문제해결력", 영역: "교과세특(기하)", 예시문장: "공간도형의 단면 넓이를 구하는 과정에서 기존 방식의 한계를 인식하고, 벡터의 내적을 활용한 창의적인 해법을 고안함." },
+      { 역량: "공동체 정신", 영역: "진로", 예시문장: "모둠별 학습 멘토링에서 개념 이해에 어려움을 겪는 친구들의 눈높이에 맞춰 풀이 과정을 친절히 안내하며 학급 전체의 학습 분위기를 이끎." },
+      { 역량: "공동체 정신", 영역: "행발", 예시문장: "학급 대항 구기 종목 경기에서 개인 기록보다 팀의 호흡을 우선시하며, 소외되는 친구 없이 모두가 참여할 수 있도록 역할을 조율함." },
+      { 역량: "의사소통역량", 영역: "교과세특(확률과 통계)", 예시문장: "조건부확률의 직관적 오해를 일상 사례와 시각 자료로 풀어내어 동료 학생들이 개념을 쉽게 이해하도록 돕는 발표를 진행함." },
+      { 역량: "실험설계역량", 영역: "교과세특(물리학Ⅱ)", 예시문장: "전자기 유도 현상의 변인을 독립적으로 통제할 수 있는 간이 실험 장치를 직접 설계하고 반복 측정을 통해 가설을 검증함." },
+      { 역량: "비판적 사고력", 영역: "교과세특(세계사)", 예시문장: "동일한 역사적 사건을 다룬 서로 다른 국가의 교과서 서술 방식을 비교 분석하며 역사 인식의 다양성과 사료 비판의 중요성을 논함." }
     ];
 
     let correlationsData = [];
     let examplesData = [];
     let currentMajor = "";
     let selectedSkill = "";
+    let selectedArea = "전체";
+    let selectedSubject = "전체 과목";
+
+    // 시트 '영역' 칸 값 자동 분류:
+    // - "자율", "진로", "동아리", "행발" -> 그대로 area로 인식
+    // - "교과세특(수학Ⅰ)" -> area: "교과세특", subject: "수학Ⅰ"
+    // - 그냥 "수학Ⅰ"처럼 과목명만 적은 경우 -> area: "교과세특", subject: "수학Ⅰ" 로 자동 처리!
+    function parseAreaField(rawVal) {
+      const raw = (rawVal || "").trim();
+      if (!raw) return { area: "기타", subject: "" };
+
+      const parenMatch = raw.match(/^([^\(]+)\(([^\)]+)\)$/);
+      if (parenMatch) {
+        return {
+          area: normalizeAreaName(parenMatch[1].trim()),
+          subject: parenMatch[2].trim()
+        };
+      }
+
+      if (raw.startsWith("교과세특")) {
+        const rest = raw.replace(/^교과세특[\s\/\-\:]*/, "").trim();
+        return { area: "교과세특", subject: rest };
+      }
+
+      const norm = normalizeAreaName(raw);
+      if (["자율", "진로", "동아리", "행발"].includes(norm)) {
+        return { area: norm, subject: "" };
+      }
+
+      // 자율/진로/동아리/행발이 아닌 나머지(예: "수학Ⅰ", "독서", "한국사")는 자동으로 교과세특 + 과목명으로 인식
+      return { area: "교과세특", subject: raw };
+    }
+
+    function normalizeAreaName(name) {
+      if (name.startsWith("자율")) return "자율";
+      if (name.startsWith("진로")) return "진로";
+      if (name.startsWith("동아리")) return "동아리";
+      if (name.startsWith("행발") || name.startsWith("행동")) return "행발";
+      return name;
+    }
 
     // 비밀번호 검증
     function checkPassword() {
@@ -439,7 +571,6 @@
       location.reload();
     }
 
-    // 페이지 로드시 세션 체크
     window.addEventListener("DOMContentLoaded", () => {
       if (sessionStorage.getItem("vocab_unlocked") === "true") {
         document.getElementById("lock-screen").style.display = "none";
@@ -450,7 +581,6 @@
       }
     });
 
-    // CSV 파싱 헬퍼
     function fetchCSV(url) {
       return new Promise((resolve, reject) => {
         Papa.parse(url, {
@@ -463,7 +593,6 @@
       });
     }
 
-    // 데이터 초기화 (구글 시트 URL이 있으면 로드, 없으면 샘플 사용)
     async function initApp() {
       const badge = document.getElementById("data-source-badge");
       if (SHEET_CORR_URL && SHEET_EX_URL) {
@@ -479,11 +608,15 @@
             상관도: Number(r["상관도"] || 0)
           })).filter(r => r.분야 && r.역량);
 
-          examplesData = ex.map(r => ({
-            역량: (r["역량"] || "").trim(),
-            영역: (r["영역"] || "").trim(),
-            예시문장: (r["예시문장"] || "").trim()
-          })).filter(r => r.역량 && r.예시문장);
+          examplesData = ex.map(r => {
+            const parsed = parseAreaField(r["영역"]);
+            return {
+              역량: (r["역량"] || "").trim(),
+              area: parsed.area,
+              subject: parsed.subject,
+              예시문장: (r["예시문장"] || "").trim()
+            };
+          }).filter(r => r.역량 && r.예시문장);
 
           badge.textContent = "구글 시트 실시간 연동됨";
           badge.style.background = "#dcfce7";
@@ -492,17 +625,28 @@
           console.error(e);
           badge.textContent = "시트 연동 오류 (샘플 표시)";
           correlationsData = SAMPLE_CORRELATIONS;
-          examplesData = SAMPLE_EXAMPLES;
+          examplesData = normalizeSampleExamples(SAMPLE_EXAMPLES);
         }
       } else {
         correlationsData = SAMPLE_CORRELATIONS;
-        examplesData = SAMPLE_EXAMPLES;
+        examplesData = normalizeSampleExamples(SAMPLE_EXAMPLES);
       }
 
       renderMajorButtons();
     }
 
-    // 상단 분야 버튼 생성
+    function normalizeSampleExamples(list) {
+      return list.map(r => {
+        const parsed = parseAreaField(r["영역"]);
+        return {
+          역량: r["역량"],
+          area: parsed.area,
+          subject: parsed.subject,
+          예시문장: r["예시문장"]
+        };
+      });
+    }
+
     function renderMajorButtons() {
       const majors = [...new Set(correlationsData.map(d => d.분야))];
       const container = document.getElementById("major-buttons");
@@ -521,7 +665,6 @@
       }
     }
 
-    // 분야 선택 시 방사형 시각화 렌더링
     function selectMajor(major, clickedBtn) {
       currentMajor = major;
       document.querySelectorAll(".major-btn").forEach(b => b.classList.remove("active"));
@@ -530,13 +673,12 @@
       const canvas = document.getElementById("radar-canvas");
       canvas.innerHTML = "";
 
-      const w = canvas.clientWidth || 560;
-      const h = canvas.clientHeight || 460;
+      const w = canvas.clientWidth || 540;
+      const h = canvas.clientHeight || 390;
       const cx = w / 2;
       const cy = h / 2;
 
-      // 배경 동심원 가이드 (상관도 높음 -> 안쪽, 낮음 -> 바깥쪽)
-      [170, 270, 370].forEach(d => {
+      [150, 240, 330].forEach(d => {
         const ring = document.createElement("div");
         ring.className = "orbit-ring";
         ring.style.width = d + "px";
@@ -544,53 +686,52 @@
         canvas.appendChild(ring);
       });
 
-      // 중앙 노드 (선택된 학과/분야)
       const center = document.createElement("div");
       center.className = "center-node";
-      center.innerHTML = `${major}<span>핵심역량 맵</span>`;
+      center.innerHTML = `${major}<span>TOP 4 핵심역량</span>`;
       canvas.appendChild(center);
 
-      // 상관도 > 0 인 항목만 필터링 후 내림차순 정렬
-      const items = correlationsData
+      // 상관도 > 0 인 항목만 추려서 내림차순 정렬
+      const validItems = correlationsData
         .filter(d => d.분야 === major && d.상관도 > 0)
         .sort((a, b) => b.상관도 - a.상관도);
 
-      const maxRadius = Math.min(cx, cy) - 52;
-      const minRadius = 96;
+      // 상위 4개만 원으로 시각화, 5위 이하는 하단 버튼으로 분리
+      const top4 = validItems.slice(0, 4);
+      const restItems = validItems.slice(4);
 
-      items.forEach((item, index) => {
+      const maxRadius = Math.min(cx, cy) - 46;
+      const minRadius = 86;
+
+      top4.forEach((item, index) => {
         const score = Math.max(1, Math.min(100, item.상관도));
-        // 상관도가 클수록 거리(dist)는 작아지고, 원 크기(size)는 커짐
         const ratio = (100 - score) / 100;
         const dist = minRadius + ratio * (maxRadius - minRadius);
-        const size = 56 + (score / 100) * 44; // 56px ~ 100px
+        const size = 56 + (score / 100) * 40;
 
-        // 각도 균등 배치 (위쪽 -90도부터 시작)
-        const angle = (-Math.PI / 2) + (2 * Math.PI * index) / items.length;
+        // 대각선 4방향(-45도, +45도, +135도, -135도)에 균형 있게 배치
+        const angle = (-Math.PI / 4) + (Math.PI / 2) * index;
         const x = cx + dist * Math.cos(angle);
         const y = cy + dist * Math.sin(angle);
 
-        // 중심과 연결선
         const line = document.createElement("div");
         line.className = "connector-line";
         line.style.width = dist + "px";
         line.style.transform = `rotate(${(angle * 180) / Math.PI}deg)`;
         canvas.appendChild(line);
 
-        // 역량 버블 생성
         const bubble = document.createElement("div");
         bubble.className = "skill-bubble" + (selectedSkill === item.역량 ? " selected" : "");
         bubble.style.width = size + "px";
         bubble.style.height = size + "px";
         bubble.style.left = x + "px";
         bubble.style.top = y + "px";
-        bubble.style.fontSize = (score >= 80 ? "0.9rem" : "0.78rem");
+        bubble.style.fontSize = (score >= 80 ? "0.88rem" : "0.78rem");
 
-        // 상관도에 따라 색상 농도 조절
         if (score >= 85) {
           bubble.style.background = "linear-gradient(135deg, #1d4ed8, #2563eb)";
           bubble.style.boxShadow = "0 6px 18px rgba(37, 99, 235, 0.35)";
-        } else if (score >= 60) {
+        } else if (score >= 65) {
           bubble.style.background = "linear-gradient(135deg, #0284c7, #38bdf8)";
           bubble.style.boxShadow = "0 4px 12px rgba(2, 132, 199, 0.25)";
         } else {
@@ -599,56 +740,163 @@
         }
 
         bubble.innerHTML = `<div>${item.역량}</div><div class="score">상관도 ${score}</div>`;
-        bubble.onclick = () => showExamples(item.역량, bubble);
+        bubble.onclick = () => onSelectSkill(item.역량);
         canvas.appendChild(bubble);
       });
 
-      // 가장 상관도 높은 역량 자동 선택
-      if (items.length > 0) {
-        const firstBubble = canvas.querySelector(".skill-bubble");
-        showExamples(items[0].역량, firstBubble);
+      // 5위 이하 소형 버튼 렌더링
+      renderSecondarySkills(restItems);
+
+      const allActiveNames = validItems.map(v => v.역량);
+      if (!selectedSkill || !allActiveNames.includes(selectedSkill)) {
+        if (validItems.length > 0) {
+          onSelectSkill(validItems[0].역량);
+        }
+      } else {
+        highlightSelectedSkill();
+        renderExamplesPanel();
       }
     }
 
-    // 역량 클릭 시 우측에 활용 예문 표시
-    function showExamples(skillName, clickedBubble) {
-      selectedSkill = skillName;
-      document.querySelectorAll(".skill-bubble").forEach(b => b.classList.remove("selected"));
-      if (clickedBubble) clickedBubble.classList.add("selected");
+    function renderSecondarySkills(restItems) {
+      const box = document.getElementById("secondary-skills-box");
+      const chips = document.getElementById("secondary-chips");
+      chips.innerHTML = "";
 
-      const matched = examplesData.filter(e => e.역량 === skillName);
-      const container = document.getElementById("example-container");
-      const countEl = document.getElementById("example-count");
-      countEl.textContent = `총 ${matched.length}건`;
-
-      if (matched.length === 0) {
-        container.innerHTML = `
-          <div class="example-header-box">
-            <h3>[${skillName}] 활용 문장 예시</h3>
-            <p>이 역량과 연결된 생기부 문장 꾸러미입니다.</p>
-          </div>
-          <div class="empty-state">아직 등록된 활용 예문이 없습니다.<br/>스프레드시트의 '활용예시' 탭에 문장을 추가해 보세요.</div>
-        `;
+      if (restItems.length === 0) {
+        box.style.display = "none";
         return;
       }
 
-      const cardsHtml = matched.map(item => `
-        <div class="example-card">
-          <span class="subject-tag">${item.영역 || "기타 영역"}</span>
-          <div class="example-text">${item.예시문장}</div>
+      box.style.display = "block";
+      restItems.forEach(item => {
+        const btn = document.createElement("button");
+        btn.className = "mini-skill-btn" + (selectedSkill === item.역량 ? " selected" : "");
+        btn.dataset.skill = item.역량;
+        btn.innerHTML = `<span>${item.역량}</span><span class="mini-score">(${item.상관도})</span>`;
+        btn.onclick = () => onSelectSkill(item.역량);
+        chips.appendChild(btn);
+      });
+    }
+
+    function highlightSelectedSkill() {
+      document.querySelectorAll(".skill-bubble").forEach(b => {
+        const isMatch = b.firstChild && b.firstChild.textContent === selectedSkill;
+        b.classList.toggle("selected", isMatch);
+      });
+      document.querySelectorAll(".mini-skill-btn").forEach(b => {
+        b.classList.toggle("selected", b.dataset.skill === selectedSkill);
+      });
+    }
+
+    function onSelectSkill(skillName) {
+      selectedSkill = skillName;
+      selectedArea = "전체";
+      selectedSubject = "전체 과목";
+      highlightSelectedSkill();
+      renderExamplesPanel();
+    }
+
+    function renderExamplesPanel() {
+      const container = document.getElementById("example-container");
+      const countEl = document.getElementById("example-count");
+
+      const skillExamples = examplesData.filter(e => e.역량 === selectedSkill);
+
+      // 1단계: 영역(전체 / 자율 / 진로 / 동아리 / 교과세특 / 행발) 필터링
+      const areaFiltered = selectedArea === "전체"
+        ? skillExamples
+        : skillExamples.filter(e => e.area === selectedArea);
+
+      // '교과세특' 선택 시 해당 역량에 등록된 세부 교과목 목록 추출
+      const subjectCandidates = [...new Set(
+        skillExamples
+          .filter(e => e.area === "교과세특" && e.subject)
+          .map(e => e.subject)
+      )];
+
+      if (selectedArea === "교과세특" && selectedSubject !== "전체 과목" && !subjectCandidates.includes(selectedSubject)) {
+        selectedSubject = "전체 과목";
+      }
+
+      // 2단계: 교과세특인 경우 세부 교과목 필터링
+      const finalFiltered = (selectedArea === "교과세특" && selectedSubject !== "전체 과목")
+        ? areaFiltered.filter(e => e.subject === selectedSubject)
+        : areaFiltered;
+
+      countEl.textContent = `총 ${finalFiltered.length}건`;
+
+      // 상단 드롭다운(스크롤 선택) UI
+      const areaOptionsHtml = AREA_OPTIONS.map(opt =>
+        `<option value="${opt}" ${selectedArea === opt ? "selected" : ""}>${opt}</option>`
+      ).join("");
+
+      const subjectDropdownHtml = (selectedArea === "교과세특")
+        ? `
+          <select id="subject-filter" class="filter-select" onchange="onChangeSubject(this.value)">
+            <option value="전체 과목" ${selectedSubject === "전체 과목" ? "selected" : ""}>전체 과목</option>
+            ${subjectCandidates.map(sub =>
+              `<option value="${sub}" ${selectedSubject === sub ? "selected" : ""}>${sub}</option>`
+            ).join("")}
+          </select>
+        `
+        : "";
+
+      const filterBarHtml = `
+        <div class="filter-bar">
+          <span class="filter-label">분류 선택:</span>
+          <select id="area-filter" class="filter-select" onchange="onChangeArea(this.value)">
+            ${areaOptionsHtml}
+          </select>
+          ${subjectDropdownHtml}
         </div>
-      `).join("");
+      `;
+
+      let cardsHtml = "";
+      if (finalFiltered.length === 0) {
+        cardsHtml = `
+          <div class="empty-state">
+            선택한 조건(<b>${selectedArea}${selectedArea === "교과세특" && selectedSubject !== "전체 과목" ? " · " + selectedSubject : ""}</b>)에<br/>
+            등록된 활용 예문이 없습니다.
+          </div>
+        `;
+      } else {
+        cardsHtml = `
+          <div class="example-list">
+            ${finalFiltered.map(item => {
+              const badgeText = item.subject ? `${item.area} · ${item.subject}` : item.area;
+              return `
+                <div class="example-card">
+                  <span class="subject-tag">${badgeText}</span>
+                  <div class="example-text">${item.예시문장}</div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        `;
+      }
 
       container.innerHTML = `
+        ${filterBarHtml}
         <div class="example-header-box">
-          <h3>[${skillName}] 생기부 활용 예문</h3>
-          <p>해당 역량이 효과적으로 드러난 우수 기록 사례입니다.</p>
+          <h3>[${selectedSkill}] 생기부 활용 예문</h3>
+          <p>상단 드롭다운에서 영역(교과세특 선택 시 세부 과목)을 좁혀 볼 수 있습니다.</p>
         </div>
-        <div class="example-list">${cardsHtml}</div>
+        ${cardsHtml}
       `;
     }
 
-    // 창 크기 변경 시 맵 재배치
+    function onChangeArea(newArea) {
+      selectedArea = newArea;
+      selectedSubject = "전체 과목";
+      renderExamplesPanel();
+    }
+
+    function onChangeSubject(newSubject) {
+      selectedSubject = newSubject;
+      renderExamplesPanel();
+    }
+
     window.addEventListener("resize", () => {
       if (currentMajor) {
         const activeBtn = document.querySelector(".major-btn.active");
