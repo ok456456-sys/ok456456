@@ -363,7 +363,7 @@
       font-size: 0.88rem;
       font-weight: 600;
       cursor: pointer;
-      min-width: 115px;
+      min-width: 120px;
     }
     .filter-select:focus {
       outline: none;
@@ -395,12 +395,6 @@
       background: #ffffff;
     }
     .example-card:hover { border-color: #93c5fd; }
-    .card-tags {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-bottom: 8px;
-    }
     .subject-tag {
       display: inline-block;
       font-size: 0.78rem;
@@ -409,15 +403,7 @@
       border-radius: 6px;
       background: #eff6ff;
       color: var(--primary-dark);
-    }
-    .major-tag {
-      display: inline-block;
-      font-size: 0.76rem;
-      font-weight: 600;
-      padding: 3px 9px;
-      border-radius: 6px;
-      background: #f1f5f9;
-      color: #475569;
+      margin-bottom: 8px;
     }
     .example-text {
       font-size: 0.94rem;
@@ -451,7 +437,7 @@
     <header>
       <div class="title-area">
         <h1>진로별 핵심역량 어휘사전</h1>
-        <p>활용예시 시트의 문장 빈도 비율(해당 분야·역량 문장 수 ÷ 해당 분야 전체 문장 수)로 상위 4개 핵심 역량을 시각화합니다.</p>
+        <p>분야별 누적 사례 내 역량 비중(상관계수)을 시각화하고, 역량별 생기부 예문을 필터링·추출합니다.</p>
       </div>
       <div class="header-actions">
         <span class="badge-status" id="data-source-badge">데이터 준비 중...</span>
@@ -472,7 +458,7 @@
       <div class="panel">
         <div class="panel-header">
           <h2>상위 4개 핵심역량 맵</h2>
-          <span class="panel-hint">상관계수 = (분야·역량 문장 수 ÷ 분야 전체 문장 수)</span>
+          <span class="panel-hint">상관계수 = (분야 내 해당 역량 행 수 ÷ 분야 전체 행 수)</span>
         </div>
         <div id="radar-canvas"></div>
 
@@ -508,16 +494,15 @@
 
     const AREA_OPTIONS = ["전체", "자율", "진로", "동아리", "교과세특", "행발"];
 
-    let rawCorrelations = []; // 보조 참조용(기존 상관도 시트)
-    let examplesData = [];    // [활용예시] 시트 데이터 (분야, 역량, 영역, 예시문장)
+    let correlationRows = []; // [상관도] 시트 행들: { 분야, 역량, 비고 }
+    let examplesData = [];    // [활용예시] 시트 행들: { 역량, area, subject, 예시문장 }
     let currentMajor = "";
     let selectedSkill = "";
     let selectedArea = "전체";
     let selectedSubject = "전체 과목";
-    let selectedScope = "현재 분야"; // "현재 분야" 또는 "전체 분야"
     let currentFilteredExamples = [];
 
-    // 소수점 셋째 자리에서 반올림 (예: 0.345 -> 0.35)
+    // 소수점 셋째 자리 반올림
     function roundToTwo(num) {
       return Math.round((num + Number.EPSILON) * 100) / 100;
     }
@@ -626,20 +611,21 @@
         badge.style.color = "#0369a1";
 
         const [corr, ex] = await Promise.all([
-          fetchCSV(SHEET_CORR_URL).catch(() => []),
+          fetchCSV(SHEET_CORR_URL),
           fetchCSV(SHEET_EX_URL)
         ]);
 
-        rawCorrelations = (corr || []).map(r => ({
+        // [상관도] 시트: 분야, 역량, 비고
+        correlationRows = (corr || []).map(r => ({
           분야: getCell(r, "분야"),
           역량: getCell(r, "역량"),
-          계수: parseFloat(getCell(r, "상관도")) || 0
+          비고: getCell(r, "비고")
         })).filter(r => r.분야 && r.역량);
 
+        // [활용예시] 시트: 역량, 영역, 예시문장
         examplesData = (ex || []).map(r => {
           const parsed = parseAreaField(getCell(r, "영역"));
           return {
-            분야: getCell(r, "분야"),
             역량: getCell(r, "역량"),
             area: parsed.area,
             subject: parsed.subject,
@@ -647,12 +633,11 @@
           };
         }).filter(r => r.역량 && r.예시문장);
 
-        const exWithMajorCount = examplesData.filter(e => e.분야).length;
-        if (exWithMajorCount === 0 && rawCorrelations.length === 0) {
-          throw new Error("시트 데이터를 찾지 못했습니다.");
+        if (correlationRows.length === 0) {
+          throw new Error("상관도 시트에서 데이터를 찾지 못했습니다.");
         }
 
-        badge.textContent = `구글 시트 연동 완료 (예문 ${examplesData.length}건)`;
+        badge.textContent = `구글 시트 연동 완료 (${correlationRows.length}건)`;
         badge.style.background = "#dcfce7";
         badge.style.color = "#166534";
 
@@ -665,78 +650,47 @@
         document.getElementById("radar-canvas").innerHTML = `
           <div style="display:flex;align-items:center;justify-content:center;height:100%;padding:24px;text-align:center;color:#b91c1c;font-size:0.92rem;line-height:1.6;">
             구글 스프레드시트 데이터를 불러오는 데 문제가 발생했습니다.<br/>
-            <b>[활용예시]</b> 시트의 1행 열 이름이 <b>분야 / 역량 / 영역 / 예시문장</b>인지 확인해 주세요.
+            <b>[상관도]</b> 시트 1행이 <b>분야 / 역량 / 비고</b>인지 확인해 주세요.
           </div>
         `;
       }
     }
 
     /**
-     * [핵심 산출식]
-     * 활용예시 시트에서:
-     * (해당 [분야]와 [역량]이 일치하는 모든 문장의 수) / (해당 [분야]가 일치하는 모든 문장의 수)
-     * 를 소수점 셋째 자리에서 반올림한 값(roundToTwo)으로 상관계수 산출!
+     * [방법 1 핵심 산출식]
+     * 특정 분야(major)에 대해:
+     * - 분모: 해당 [분야]가 일치하는 모든 행의 수 (totalCount)
+     * - 분자: 해당 [분야]와 [역량]이 동시에 일치하는 행의 수 (matchCount)
+     * - 상관계수 = 소수점 셋째 자리 반올림(matchCount / totalCount)
      */
     function computeMajorScores(major) {
-      const majorSentences = examplesData.filter(e => e.분야 === major);
-      const totalSentences = majorSentences.length;
+      const majorRows = correlationRows.filter(r => r.분야 === major);
+      const totalCount = majorRows.length;
+      if (totalCount === 0) return [];
 
-      if (totalSentences > 0) {
-        const skillCountMap = new Map();
-        majorSentences.forEach(item => {
-          skillCountMap.set(item.역량, (skillCountMap.get(item.역량) || 0) + 1);
-        });
-
-        const results = [];
-        skillCountMap.forEach((countVal, skillName) => {
-          const rawRatio = countVal / totalSentences;
-          const roundedCoeff = roundToTwo(rawRatio); // 소수점 셋째 자리 반올림
-          results.push({
-            분야: major,
-            역량: skillName,
-            matchCount: countVal,
-            totalCount: totalSentences,
-            rawRatio: rawRatio,
-            상관계수: roundedCoeff
-          });
-        });
-
-        // 동률일 때는 실제 문장 수(rawRatio) 기준으로 정확한 순위 정렬
-        return results.sort((a, b) => b.rawRatio - a.rawRatio);
-      }
-
-      // 만약 해당 분야가 아직 활용예시 시트에 없고 기존 상관도 시트에만 있는 경우 보조 폴백
-      const fallbackRows = rawCorrelations.filter(r => r.분야 === major && r.계수 > 0);
-      const fallbackTotal = fallbackRows.reduce((acc, cur) => acc + cur.계수, 0);
-      if (fallbackTotal <= 0) return [];
-
-      const skillSumMap = new Map();
-      fallbackRows.forEach(r => {
-        skillSumMap.set(r.역량, (skillSumMap.get(r.역량) || 0) + r.계수);
+      const skillCountMap = new Map();
+      majorRows.forEach(r => {
+        skillCountMap.set(r.역량, (skillCountMap.get(r.역량) || 0) + 1);
       });
 
-      const fallbackResults = [];
-      skillSumMap.forEach((sumVal, skillName) => {
-        const rawRatio = sumVal / fallbackTotal;
-        fallbackResults.push({
+      const results = [];
+      skillCountMap.forEach((countVal, skillName) => {
+        const rawRatio = countVal / totalCount;
+        results.push({
           분야: major,
           역량: skillName,
-          matchCount: sumVal,
-          totalCount: fallbackTotal,
+          matchCount: countVal,
+          totalCount: totalCount,
           rawRatio: rawRatio,
           상관계수: roundToTwo(rawRatio)
         });
       });
 
-      return fallbackResults.sort((a, b) => b.rawRatio - a.rawRatio);
+      return results.sort((a, b) => b.rawRatio - a.rawRatio);
     }
 
     function renderMajorButtons() {
-      // 활용예시 시트의 '분야' 목록을 우선 수집하고, 없으면 상관도 시트 '분야' 보완
-      const fromExamples = examplesData.map(d => d.분야).filter(Boolean);
-      const fromCorr = rawCorrelations.map(d => d.분야).filter(Boolean);
-      const majors = [...new Set([...fromExamples, ...fromCorr])];
-
+      const majors = [...new Set(correlationRows.map(d => d.분야))];
       const container = document.getElementById("major-buttons");
       container.innerHTML = "";
 
@@ -781,7 +735,7 @@
 
       const center = document.createElement("div");
       center.className = "center-node";
-      center.innerHTML = `${major}<span>총 ${totalCount}문장 기준</span>`;
+      center.innerHTML = `${major}<span>누적 ${totalCount}건</span>`;
       canvas.appendChild(center);
 
       // 상위 4개만 원으로 시각화, 5위 이하는 하단 버튼으로 분리
@@ -790,11 +744,11 @@
 
       const maxRadius = Math.min(cx, cy) - 46;
       const minRadius = 86;
-      const topCoeff = top4.length > 0 ? top4[0].rawRatio : 1;
+      const topRatio = top4.length > 0 ? top4[0].rawRatio : 1;
 
       top4.forEach((item, index) => {
-        const coeff = item.상관계수; // 소수점 셋째 자리 반올림된 값
-        const rel = topCoeff > 0 ? (item.rawRatio / topCoeff) : 0;
+        const coeff = item.상관계수;
+        const rel = topRatio > 0 ? (item.rawRatio / topRatio) : 0;
         const dist = minRadius + (1 - rel) * (maxRadius - minRadius) * 0.85;
         const size = 60 + rel * 38;
 
@@ -828,8 +782,8 @@
         }
 
         const coeffDisplay = coeff.toFixed(2);
-        bubble.title = `${item.역량}: ${item.matchCount}문장 / 전체 ${item.totalCount}문장 = ${coeffDisplay}`;
-        bubble.innerHTML = `<div>${item.역량}</div><div class="score">상관계수 ${coeffDisplay}</div>`;
+        bubble.title = `${item.역량}: ${item.matchCount}건 / 분야 전체 ${item.totalCount}건 = ${coeffDisplay}`;
+        bubble.innerHTML = `<div>${item.역량}</div><div class="score">계수 ${coeffDisplay}</div>`;
         bubble.onclick = () => onSelectSkill(item.역량);
         canvas.appendChild(bubble);
       });
@@ -843,7 +797,7 @@
         } else {
           currentFilteredExamples = [];
           document.getElementById("example-container").innerHTML =
-            `<div class="empty-state">해당 분야에 등록된 문장 데이터가 없습니다.</div>`;
+            `<div class="empty-state">해당 분야에 누적된 역량 데이터가 없습니다.</div>`;
         }
       } else {
         highlightSelectedSkill();
@@ -866,7 +820,7 @@
         const btn = document.createElement("button");
         btn.className = "mini-skill-btn" + (selectedSkill === item.역량 ? " selected" : "");
         btn.dataset.skill = item.역량;
-        btn.title = `${item.matchCount}문장 / 전체 ${item.totalCount}문장`;
+        btn.title = `${item.matchCount}건 / 분야 전체 ${item.totalCount}건`;
         btn.innerHTML = `<span>${item.역량}</span><span class="mini-score">(${item.상관계수.toFixed(2)})</span>`;
         btn.onclick = () => onSelectSkill(item.역량);
         chips.appendChild(btn);
@@ -887,7 +841,6 @@
       selectedSkill = skillName;
       selectedArea = "전체";
       selectedSubject = "전체 과목";
-      selectedScope = "현재 분야";
       highlightSelectedSkill();
       renderExamplesPanel();
     }
@@ -896,22 +849,15 @@
       const container = document.getElementById("example-container");
       const countEl = document.getElementById("example-count");
 
-      // 1단계: 역량 일치 + 분야 범위 필터링 (기본: 현재 선택된 분야만)
-      let baseExamples = examplesData.filter(e => e.역량 === selectedSkill);
-      const hasMajorField = baseExamples.some(e => e.분야);
+      // [활용예시] 시트는 분야와 무관하게 '역량' 기준으로 예문 매칭
+      const skillExamples = examplesData.filter(e => e.역량 === selectedSkill);
 
-      if (hasMajorField && selectedScope === "현재 분야" && currentMajor) {
-        baseExamples = baseExamples.filter(e => e.분야 === currentMajor);
-      }
-
-      // 2단계: 영역(전체 / 자율 / 진로 / 동아리 / 교과세특 / 행발) 필터링
       const areaFiltered = selectedArea === "전체"
-        ? baseExamples
-        : baseExamples.filter(e => e.area === selectedArea);
+        ? skillExamples
+        : skillExamples.filter(e => e.area === selectedArea);
 
-      // '교과세특' 선택 시 등장하는 세부 교과목 목록 추출
       const subjectCandidates = [...new Set(
-        baseExamples
+        skillExamples
           .filter(e => e.area === "교과세특" && e.subject)
           .map(e => e.subject)
       )];
@@ -920,7 +866,6 @@
         selectedSubject = "전체 과목";
       }
 
-      // 3단계: 교과세특 세부 과목 필터링
       const finalFiltered = (selectedArea === "교과세특" && selectedSubject !== "전체 과목")
         ? areaFiltered.filter(e => e.subject === selectedSubject)
         : areaFiltered;
@@ -943,15 +888,6 @@
         `
         : "";
 
-      const scopeDropdownHtml = hasMajorField
-        ? `
-          <select id="scope-filter" class="filter-select" onchange="onChangeScope(this.value)">
-            <option value="현재 분야" ${selectedScope === "현재 분야" ? "selected" : ""}>${currentMajor}만 보기</option>
-            <option value="전체 분야" ${selectedScope === "전체 분야" ? "selected" : ""}>전체 분야 통합</option>
-          </select>
-        `
-        : "";
-
       const filterBarHtml = `
         <div class="filter-bar">
           <span class="filter-label">분류 선택:</span>
@@ -959,7 +895,6 @@
             ${areaOptionsHtml}
           </select>
           ${subjectDropdownHtml}
-          ${scopeDropdownHtml}
         </div>
       `;
 
@@ -976,15 +911,9 @@
           <div class="example-list">
             ${finalFiltered.map(item => {
               const badgeText = item.subject ? `${item.area} · ${item.subject}` : item.area;
-              const majorTagHtml = (selectedScope === "전체 분야" && item.분야)
-                ? `<span class="major-tag">${item.분야}</span>`
-                : "";
               return `
                 <div class="example-card">
-                  <div class="card-tags">
-                    <span class="subject-tag">${badgeText}</span>
-                    ${majorTagHtml}
-                  </div>
+                  <span class="subject-tag">${badgeText}</span>
                   <div class="example-text">${item.예시문장}</div>
                 </div>
               `;
@@ -997,7 +926,7 @@
         ${filterBarHtml}
         <div class="example-header-box">
           <h3>[${selectedSkill}] 생기부 활용 예문</h3>
-          <p>우측 상단 [추출] 버튼을 누르면 현재 표시된 문장들이 엑셀(.xlsx)로 저장됩니다.</p>
+          <p>우측 상단 [추출] 버튼을 누르면 현재 표시된 문장들이 [영역], [예문] 열의 엑셀(.xlsx)로 저장됩니다.</p>
         </div>
         ${cardsHtml}
       `;
@@ -1015,7 +944,6 @@
       }));
 
       const worksheet = XLSX.utils.json_to_sheet(rowsForExcel, { header: ["영역", "예문"] });
-
       worksheet["!cols"] = [
         { wch: 22 },
         { wch: 95 }
@@ -1030,8 +958,7 @@
             ? `교과세특_${selectedSubject}`
             : selectedArea);
 
-      const scopeSuffix = selectedScope === "전체 분야" ? "전체분야" : (currentMajor || "진로");
-      const safeFileName = `${scopeSuffix}_${selectedSkill || "역량"}_${filterSuffix}_예문추출.xlsx`
+      const safeFileName = `${selectedSkill || "역량"}_${filterSuffix}_예문추출.xlsx`
         .replace(/[\\\/:*?"<>|]/g, "_");
 
       XLSX.writeFile(workbook, safeFileName);
@@ -1045,11 +972,6 @@
 
     function onChangeSubject(newSubject) {
       selectedSubject = newSubject;
-      renderExamplesPanel();
-    }
-
-    function onChangeScope(newScope) {
-      selectedScope = newScope;
       renderExamplesPanel();
     }
 
